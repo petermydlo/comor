@@ -4,969 +4,964 @@
 '''emulator pre programovaci jazyk comor'''
 
 import os
+import re
 import decimal
 import copy
 
-dataStack = []
-helpStack = []
-userDictionary = dict()
-modul = 'this'
-hlasky = ['Vynimka v programe!\n',
-          'Zásobník dataStack je prázdny!\n',
-          'Zásobník helpStack je prázdny!\n',
-          'Zlý formát prvku v dataStack!\n',
-          'Nesprávny počet zátvoriek!\n',
-          'Súbor nenájdený!\n',
-          'Modul nenájdený1\n'] #chybove hlasky
-
-def zDS():
-  '''vyberie vrchny prvok zo zasobnika dataStack'''
-  try:
-    x = dataStack.pop()
-  except IndexError:
-    raise IndexError('DS: ' + hlasky[1])
-  return x
-
-def doDS(x):
-  '''zapise prvok na vrch zasobnika dataStack'''
-  dataStack.append(str(x))
-
-def zHS():
-  '''vyberie vrchny prvok zo zasobnika helpStack'''
-  try:
-    x = helpStack.pop()
-  except IndexError:
-    raise IndexError('HS: ' + hlasky[2])
-  return x
-
-def doHS(x):
-  '''zapise prvok na vrch zasobnika helpStack'''
-  helpStack.append(str(x))
-
-def mov():
-  '''presunie prvok z dataStack do helpStack'''
-  a = zDS()
-  doHS(a)
-
-def rem():
-  '''presunie prvok z helpStack do dataStack'''
-  a = zHS()
-  doDS(a)
-
-def dup():
-  '''zduplikuje vrchny prvok'''
-  a = zDS()
-  doDS(a)
-  doDS(a)
-
-def swap():
-  '''vymeni dva vrchne prvky'''
-  a = zDS()
-  b = zDS()
-  doDS(a)
-  doDS(b)
-
-def drop():
-  '''vymaze vrchny prvok'''
-  zDS()
-
-def over():
-  '''na vrch skopiruje druhy prvok od vrchu'''
-  a = zDS()
-  b = zDS()
-  doDS(b)
-  doDS(a)
-  doDS(b)
-
-def wrap():
-  '''vlozi vrchny prvok do zatvoriek'''
-  a = zDS()
-  a = '[' + a + ']'
-  doDS(a)
-
-def i():
-  '''vykona vrchny prvok'''
-  a = zDS()
-  parse(a)
-
-def sc():
-  '''vyberie prvky a, b, c, d a vlozi ich v poradi [[d] c], vykona a, vlozi d, vykona b'''
-  a = zDS()
-  b = zDS()
-  c = zDS()
-  d = zDS()
-  doDS('[' + d + ']' + ' ' + c)
-  parse(a)
-  doDS(d)
-  parse(b)
-
-def j():
-  '''vyberie prvky a, b, c, d a vlozi ich v poradi [[c] [d] a][b] a vykona prvok a'''
-  a = zDS()
-  b = zDS()
-  c = zDS()
-  d = zDS()
-  doDS('[' + c + ']' + ' ' + '[' + d + '] ' + a)
-  doDS(b)
-  parse(a)
-
-def jc():
-  '''vyberie prvky a, b, c, d, e a vlozi ich v poradi [[d] a [e] b][c] a vykona prvok b'''
-  a = zDS()
-  b = zDS()
-  c = zDS()
-  d = zDS()
-  e = zDS()
-  doDS('[' + d + ']' + ' ' + a + ' [' + e + '] ' + b)
-  doDS(c)
-  parse(b)
-
-def cons():
-  '''pripoji druhy prvok pred prvy'''
-  a = zDS()
-  b = zDS()
-  doDS(b + ' ' + a)
-
-def uncons():
-  '''rozdeli prvok na prvu cast a zvysok'''
-  a = zDS()
-  doDS(a)
-  first()
-  doDS(a)
-  rest()
-
-def first():
-  '''vrati prvu cast listu'''
-  a = zDS()
-  for token in vratToken(a):
-    doDS(token)
-    break
-
-def last():
-  '''vrati poslednu cast listu'''
-  a = zDS()
-  token = None
-  for token in vratToken(a):
-    pass
-  doDS(token)
-
-def rest():
-  '''vrati vsetko okrem prvej casti listu'''
-  a = zDS()
-  vysledok = []
-  for token in vratToken(a):
-    vysledok.append(token)
-  del vysledok[0]
-  doDS(' '.join(vysledok))
-
-def split():
-  '''rozdeli vrchny prvok na samostatne prvky'''
-  a = zDS()
-  for token in vratToken(a):
-    doDS(token)
-
-def grup():
-  '''spoji vsetky prvky v zasobniku do sekvencie'''
-  a = ' '.join(dataStack)
-  cleard()
-  doDS(a)
-
-def flat():
-  '''odstrani vsetky zatvorky vo vrchnom prvku'''
-  a = zDS()
-  b = a.replace('[', ' ')
-  c = b.replace(']', ' ')
-  doDS(c.strip())
-
-def cat():
-  '''pripoji druhy prvok pred prvy bez medzery'''
-  a = zDS()
-  b = zDS()
-  doDS(b + a)
-
-def len_():
-  '''zisti dlzku najvyssieho prvku'''
-  a = zDS()
-  vysledok = []
-  for token in vratToken(a):
-    vysledok.append(token)
-  doDS(len(vysledok))
-
-def reverse():
-  '''prevrati postupnost v najvyssom prvku'''
-  a = zDS()
-  vysledok = []
-  for token in vratToken(a):
-    vysledok.append(token)
-  doDS(' '.join(reversed(vysledok)))
-
-def add():
-  '''scita dva vrchne prvky'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('add: ' + hlasky[3])
-  doDS(b+a)
-
-def sub():
-  '''odcita vrchny prvok od spodneho'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('sub: ' + hlasky[3])
-  doDS(b-a)
-
-def mul():
-  '''vynasobi dva vrchne prvky'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('mul: ' + hlasky[3])
-  doDS(b*a)
-
-def exp():
-  '''umocni spodny prvok na vrchny'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('exp: ' + hlasky[3])
-  doDS(b**a)
-
-def div():
-  '''vydeli spodny prvok vrchnym'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('div: ' + hlasky[3])
-  doDS(b/a)
-
-def divint():
-  '''celociselne vydeli spodny prvok vrchnym'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('divint: ' + hlasky[3])
-  doDS(b//a)
-
-def mod():
-  '''vrati zostatok po celociselnom vydeleni spodneho prvku vrchnym'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('mod: ' + hlasky[3])
-  doDS(b%a)
-
-def divmod_():
-  '''vrati vysledok a zostatok po celociselnom vydeleni spodneho prvku vrchnym'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('divmod:' + hlasky[3])
-  doDS(b//a)
-  doDS(b%a)
-
-def and_():
-  '''logicky sucin'''
-  a = zDS()
-  b = zDS()
-  if a == 'True':
-    a = True
-  elif a == 'False':
-    a = False
-  else:
-    raise ValueError('and: ' + hlasky[3])
-  if b == 'True':
-    b = True
-  elif b == 'False':
-    b = False
-  else:
-    raise ValueError('and: ' + hlasky[3])
-  doDS(a and b)
-
-def or_():
-  '''logicky sucet'''
-  a = zDS()
-  b = zDS()
-  if a == 'True':
-    a = True
-  elif a == 'False':
-    a = False
-  else:
-    raise ValueError('or: ' + hlasky[3])
-  if b == 'True':
-    b = True
-  elif b == 'False':
-    b = False
-  else:
-    raise ValueError('or: ' + hlasky[3])
-  doDS(a or b)
-
-def xor_():
-  '''logicky exkluzivny sucet'''
-  a = zDS()
-  b = zDS()
-  if a == 'True':
-    a = True
-  elif a == 'False':
-    a = False
-  else:
-    raise ValueError('xor: ' + hlasky[3])
-  if b == 'True':
-    b = True
-  elif b == 'False':
-    b = False
-  else:
-    raise ValueError('xor: ' + hlasky[3])
-  doDS(a ^ b)
-
-def not_():
-  '''logicka negacia'''
-  a = zDS()
-  if a == 'True':
-    a = True
-  elif a == 'False':
-    a = False
-  else:
-    raise ValueError('not: ' + hlasky[3])
-  doDS(not a)
-
-def min_():
-  '''minimum dvoch prvkov'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('min: ' + hlasky[3])
-  doDS(min(a, b))
-
-def max_():
-  '''maximum dvoch prvkov'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('max: ' + hlasky[3])
-  doDS(max(a, b))
-
-def abs_():
-  '''absolutna hodnota prvku'''
-  a = zDS()
-  try:
-    a = decimal.Decimal(a)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('abs: ' + hlasky[3])
-  doDS(abs(a))
-
-def sign():
-  '''znamienko prvku'''
-  a = zDS()
-  try:
-    a = decimal.Decimal(a)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('sign: ' + hlasky[3])
-  doDS((a >= 0) - (a < 0))
-
-def if_():
-  '''porovna piaty a stvrty prvok a ak je piaty mensi vykona treti prvok, ak su rovnake vykona druhy prvok a ak je piaty vacsi vykona prvy prvok'''
-  a = zDS()
-  b = zDS()
-  c = zDS()
-  d = zDS()
-  e = zDS()
-  try:
-    d = decimal.Decimal(d)
-    e = decimal.Decimal(e)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('if: ' + hlasky[3])
-  if e > d:
-    parse(a)
-  elif e == d:
-    parse(b)
-  elif e < d:
-    parse(c)
-
-def ift():
-  '''ak je druhy prvok pravdivy vykona prvy prvok'''
-  a = zDS()
-  b = zDS()
-  if b == 'True':
-    parse(a)
-
-def ifte():
-  '''ak je treti prvok pravdivy vykona druhy prvok inak vykona prvy prvok'''
-  a = zDS()
-  b = zDS()
-  c = zDS()
-  if c == 'True':
-    parse(b)
-  else:
-    parse(a)
-
-def times():
-  '''vykona prvy prvok dany pocet krat (v druhom prvku)'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = int(a)
-  except ValueError:
-    raise ValueError('times: ' + hlasky[3])
-  for _ in range(a):
-    parse(b)
-
-def for_():
-  '''cyklus for od cisla v tretom prvku po cislo v druhom prvku s vykonanim prveho prvku'''
-  a = zDS()
-  b = zDS()
-  c = zDS()
-  try:
-    b = int(b)
-    c = int(c)
-  except ValueError:
-    raise ValueError('for: ' + hlasky[3])
-  if b > c:
-    for _ in range(c, b+1):
-      parse(a)
-  elif b < c:
-    for _ in range(c, b-1, -1):
-      parse(a)
-
-def fors():
-  '''cyklus for od cisla v stvrtom prvku po cislo v tretom prvku s krokom v druhom prvku s vykonanim prveho prvku'''
-  a = zDS()
-  b = zDS()
-  c = zDS()
-  d = zDS()
-  try:
-    b = int(b)
-    c = int(c)
-    d = int(d)
-  except ValueError:
-    raise ValueError('fors: ' + hlasky[3])
-  if c > d:
-    for _ in range(d, c+1, b):
-      parse(a)
-  elif c < d:
-    for _ in range(d, c-1, b):
-      parse(a)
-
-def while_():
-  '''ak je druhy prvok pravdivy vykonava prvy prvok'''
-  a = zDS()
-  b = zDS()
-  while True:
-    parse(b)
-    c = zDS()
-    if c == 'True':
-      parse(a)
-    else:
-      break
-
-def rovne():
-  '''vrati True ak su vrchne dva prvky rovne'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('=: ' + hlasky[3])
-  doDS(a == b)
-
-def nerovne():
-  '''vrati true ak su vrchne dva prvky nerovne'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('!=: ' + hlasky[3])
-  doDS(a != b)
-
-def vacsie():
-  '''vrati true ak spodny prvok je vacsi ako vrchny'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('>: ' + hlasky[3])
-  doDS(b > a)
-
-def mensie():
-  '''vrati true ak spodny prvok je mensi ako vrchny'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('<: ' + hlasky[3])
-  doDS(b < a)
-
-def vacsierovne():
-  '''vrati true ak spodny prvok je vacsi alebo rovny ako vrchny'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('>=: ' + hlasky[3])
-  doDS(b >= a)
-
-def mensierovne():
-  '''vrati true ak spodny prvok je mensi alebo rovny ako vrchny'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = decimal.Decimal(a)
-    b = decimal.Decimal(b)
-  except decimal.InvalidOperation:
-    raise decimal.InvalidOperation('<=: ' + hlasky[3])
-  doDS(b <= a)
-
-def list_():
-  '''vytvori postupnost cisel od b po a'''
-  a = zDS()
-  b = zDS()
-  try:
-    a = int(a)
-    b = int(b)
-  except ValueError:
-    raise ValueError('list: ' + hlasky[3])
-  c = []
-  for tmp in range(b, a+1):
-    c.append(str(tmp))
-  doDS(' '.join(c))
-
-def infra():
-  '''vykona prvok a na prvku b, ktory berie ako zasobnik'''
-  a = zDS()
-  b = zDS()
-  grup()
-  c = zDS()
-  doDS(b)
-  split()
-  parse(a)
-  grup()
-  d = zDS()
-  doDS(c)
-  split()
-  doDS(d)
-
-def map_():
-  '''aplikuje funkciu v a na vsetky prvky v b'''
-  a = zDS()
-  b = zDS()
-  vysledok = []
-  for token in vratToken(b):
-    doDS(token)
-    parse(a)
-    vysledok.append(zDS())
-  doDS(' '.join(vysledok))
-
-def foldl():
-  '''aplikuje funkciu v a na prvky v c postupne z lava, zaciatocna hodnota je v b'''
-  a = zDS()
-  b = zDS()
-  c = zDS()
-  doDS(b)
-  for token in vratToken(c):
-    doDS(token)
-    parse(a)
-
-def foldr():
-  '''aplikuje funkciu v a na prvky v c postupne z prava, zaciatocna hodnota je v b'''
-  a = zDS()
-  b = zDS()
-  reverse()
-  c = zDS()
-  doDS(b)
-  for token in vratToken(c):
-    doDS(token)
-    parse(a)
-
-def filter_():
-  '''vytvori postupnost z prvkov v b ak splnaju podmienku v a'''
-  a = zDS()
-  b = zDS()
-  vysledok = []
-  for token in vratToken(b):
-    doDS(token)
-    parse(a)
-    if zDS() == 'True':
-      vysledok.append(token)
-  doDS(' '.join(vysledok))
-
-def import_():
-  '''importuje prikazy z externeho suboru'''
-  global modul
-  a = zDS()
-  modulOld = modul
-  modul = a
-  a = a + '.cmr'
-  adresar = os.path.abspath(os.path.dirname(__file__))
-  subor = os.path.join(adresar, a)
-  source = ''
-  try:
-    with open(subor, encoding='utf-8') as s: #otvori subor na citanie
-      source = s.read() #nacita subor
-  except IOError:
-    raise IOError('import: ' + hlasky[5])
-  if source: #ak bol nacitany subor
-    parse(source)
-  modul = modulOld
-
-def reload_():
-  '''vymaze vsetky funkcie importovaneho modulu a importuje ho znovu'''
-  a = zDS()
-  try:
-    del userDictionary[a]
-    doDS(a)
-    import_()
-  except KeyError:
-    raise KeyError('reload: ' + hlasky[6])
-
-def define():
-  '''zadefinuje novu funkciu v userDictionary alebo funkciu vymaze'''
-  a = zDS()
-  b = zDS()
-  if b:
-    if modul in userDictionary and a in userDictionary[modul]:
-      userDictionary[modul][a].append(b) #prida nove telo na koniec listu
-    else:
-      if not modul in userDictionary:
-        userDictionary[modul] = dict()
-      userDictionary[modul][a] = [b] #vytvori novy list
-  else:
-    if modul in userDictionary and a in userDictionary[modul]:
-      if len(userDictionary[modul][a]) > 1:
-        del userDictionary[modul][a][-1] #vymaze naposledy pridane telo funkcie
-      else:
-        del userDictionary[modul][a]
-
-def show():
-  '''vrati vnutro funkcie v userDictionary'''
-  a = zDS()
-  try:
-    modul, a = a.split('.')
-  except ValueError:
-    modul = 'this'
-  if modul in userDictionary and a in userDictionary[modul]:
-    doDS(userDictionary[modul][a][-1])
-  elif a in _sysDictionary:
-    doDS(_sysDictionary[a])
-
-def exist():
-  '''zisti, ci funkcia s danym menom existuje v nejakom slovniku'''
-  a = zDS()
-  doDS(a in userDictionary or a in _sysDictionary or a in _coreDictionary)
-
-def emptyd():
-  '''zisti, ci je dataStack prazdny'''
-  doDS(dataStack == [])
-
-def emptyh():
-  '''zisti, ci je helpStack prazdny'''
-  doDS(helpStack == [])
-
-def cleard():
-  '''vymaze dataStack'''
-  dataStack.clear()
-
-def clearh():
-  '''vymaze helpStack'''
-  helpStack.clear()
-
-def del_():
-  '''reinicializuje uzivatelsky slovnik'''
-  userDictionary.clear()
-  userDictionary.update(copy.deepcopy(_userDictionary_orig))
-
-def reset():
-  '''uvedie program do pociatocneho stavu'''
-  cleard()
-  clearh()
-  del_()
-
-def height():
-  '''zisti hlbku zasobnika dataStack'''
-  doDS(len(dataStack))
-
-def print_():
-  '''vypise vrchny prvok v zasobniku dataStack na obrazovku bez noveho riadku'''
-  a = zDS()
-  print(a, end='')
-
-def read():
-  '''nacita prvok z klavesnice'''
-  text = zDS()
-  doDS(input(text))
-
-_coreDictionary = {
-  'mov': mov, #presunie vrchny prvok v dataStack na vrch helpStack
-  'rem': rem, #presunie vrchny prvok v helpStack na vrch dataStack
-  'dup': dup, #duplikuje vrchny prvok
-  'swap': swap, #vymeni dva vrchne prvky
-  'drop': drop, #vymaze vrchny prvok
-  'over': over, #skopiruje druhy prvok na vrch
-  'wrap': wrap, #zabali vrchny prvok do zatvoriek
-  'i': i,
-  's\'': sc,
-  'j': j,
-  'j\'': jc,
-  'cons': cons, #pripoji vrchny prvok na koniec sekvencie
-  'uncons': uncons, #rozlozi vrchnu sekvenciu na first a rest
-  'first': first, #vrati prvy prvok v sekvencii najvyssieho prvku
-  'last': last, #vrati posledny prvok v sekvencii najvyssieho prvku
-  'rest': rest, #vrati vsetky prvky v sekvencii okrem prveho prvku v najvyssom prvku
-  'split': split, #rozdeli vrchny prvok na viacero prvkov
-  'grup': grup, #spoji vsetky prvky v zasobniku do sekvencie
-  'flat': flat, #odstrani vsetky zatvorky z vrchneho prvku
-  'cat': cat, #spoji dva vrchne prvky bez medzery
-  'len': len_, #vrati pocet prvkov v sekvencii v najvyssom prvku
-  'reverse': reverse, #prevrati postupnost prvkov vo vrchnej sekvencii
-  '+': add,
-  '-': sub,
-  '*': mul,
-  '**': exp,
-  '/': div,
-  '//': divint,
-  '%': mod,
-  '/%': divmod_,
-  'and': and_,
-  'or': or_,
-  'not': not_,
-  'xor': xor_,
-  'min': min_,
-  'max': max_,
-  'abs': abs_,
-  'sign': sign,
-  'map': map_, #aplikuje funkciu a na kazdy prvok v b
-  'foldl': foldl, #aplikuje binarnu funkciu a postupne na vsetky prvky v b z lava
-  'foldr': foldr, #aplikuje binarnu funkciu a postupne na vsetky prvky v b z prava
-  'filter': filter_, #vytvori sekvenciu z prvkov b ak splnaju podmienku v a
-  'import': import_, #importuje slovnik funkcii s nazvom v najvyssom prvku (subor bez koncovky .cmr)
-  'reload': reload_, #vymaze vsetky funkcie daneho modulu a naimportuje modul znovu
-  'del': del_, #resetne uzivatelsky slovnik funkcii
-  'reset': reset, #vyprazdni zasobniky a resetne uzivatelsky slovnik funkcii
-  'exist': exist, #ak funkcia a existuje v nejakom slovniku vrati true, inak vrati false
-  'print': print_, #vypise na obrazovku vrchny prvok
-  'read': read, #nacita prvok z klavesnice
-  'emptyd': emptyd, #zisti, ci je dataStack prazdny
-  'emptyh': emptyh, #zisti, ci je helpStack prazdny
-  'cleard': cleard, #vyprazdni dataStack
-  'clearh': clearh, #vyprazdni helpStack
-  'height': height, #zisti hlbku zasobnika
-  'list': list_, #vytvori sekvenciu cisel od n1 po n2 (vratane krajnych hodnot)
-  'infra': infra, #vykona funkciu tak, ze za zasobnik povazuje sekvenciu b
-  'show': show, #vratenie vnutrajska funkcie
-  '=': rovne,
-  '!=': nerovne,
-  '<': mensie,
-  '>': vacsie,
-  '<=': mensierovne,
-  '>=': vacsierovne,
-  'def': define, #vytvori podprogram
-  'if': if_, #porovna dva prvky v dataStack a vykona patricnu operaciu [<][=][>]
-  'ift': ift, #vykona podprogram, ak hodnota bude true
-  'ifte': ifte, #vykona podprogram1, ak je hodnota true, inak vykona podprogram2
-  'while': while_, #vykona podprogram, kym je podmienka true
-  'times': times, #vykona podprogram zadany pocet krat
-  'for': for_, #vykona podprogam stop-start krat
-  'fors': fors #vykona podprogam od start po stop po krokoch
-}
-
-_sysDictionary = {
-  'dup2': '[dup] dip', #zduplikuje druhy najvyssi prvok
-  '2dup': '[dup] dip dup [swap] dip', #zduplikuje vrchne dva prvky
-  'swap2': '[swap] dip', #vymeni druhy a treti prvok
-  '2swap': '[swap] dip swap [[swap] dip swap] dip', #vymeni treti a stvrty prvok s prvym a druhym prvkom
-  'drop2': '[drop] dip', #vymaze druhy najvyssi prvok
-  '2drop': 'drop drop', #vymaze dva vrchne prvky
-  'over2': '[over] dip', #skopiruje treti prvok od vrchu pod prvy prvok
-  '2over': '[over] dip swap [over] dip swap', #skopiruje druhy a treti prvok na vrch
-  'burry': 'swap over', #skopiruje vrchny prvok pod druhy prvok
-  'rold': '[swap] dip swap', #orotuje trojicu vrchnych prvkov smerom nadol
-  'rolu': 'swap [swap] dip', #orotuje trojicu vrchnych prvkov smerom nahor
-  'flip': 'swap [swap] dip swap', #zmeni poradie vrchnych troch prvkov
-  'rep': 'dup [i] dip i', #vyberie a a potom vykona dvakrat a
-  'poke': '[[drop] dip] dip swap', #vymaze treti prvok od vrchu a vymeni poradie vrchnych dvoch
-  'dip': 'swap wrap cons i', #odstrani b, vykona a a nasledne b da na vrch
-  '2dip': 'wrap dip [dip] dip', #odstrani c, b, vykona a a nasledne c, b vrati na vrch
-  'sip': 'over wrap cons i', #skopiruje b, vykona a a ulozi b na vrch
-  '2sip': '[over] dip swap [over] dip swap wrap dip [dip] dip', #skopiruje c, b, vykona a a ulozi c, b na vrch
-  'sap': 'swap [i] dip i', #vyberie a, b, vykona a, potom vykona b
-  'swat': 'swap cons', #pripoji druhy prvok od vrchu na koniec sekvencie
-  'unswat': 'reverse uncons reverse', #rozlozi vrchnu sekvenciu na last a rest
-  'curry': '[wrap] dip cons', #spoji prvky a a b tak, ze prvok b vlozi v zatvorkach pred prvok a
-  '2curry': 'curry curry', #spoji prvky a, b, c tak, ze prvky c, b vlozi v zatvorkach pred a
-  'uncurry': 'dup [first i] dip rest', #rozpoji prvky tak, ze prvy prvok sekvencie oddeli od zvysku a odzatvorkuje ho
-  'take': 'curry reverse', #spoji dva prvky tak, ze druhy prvok vlozi v zatvorkach na koniec sekvencie
-  'cake': 'curry dup reverse', #skombinuje curry a take
-  'coup': '[curry] dip dup', #treti prvok vlozi v zatvorkach na zaciatok druhej sekvencie a zduplikuje vrchny prvok
-  'bi': '[sip] dip i', #aplikuje b na c a nasledne a na c
-  'bi*': '[dip] dip i', #aplikuje b na d a nasledne a na c
-  'bi@': 'dup [dip] dip i', #aplikuje a na c a nasledne a na b
-  'tri': '[[sip] dip sip] dip i', #aplikuje c na d, nasledne b na d, a nasledne a na d
-  'tri*': '[[wrap dip [dip] dip] dip dip] dip i', #aplikuje c na f, nasledne b na e, a nasledne a na d
-  'tri@': 'dup dup [[wrap dip [dip] dip] dip dip] dip i', #aplikuje a na d, nasledne a na c a nasledne a na b
-  'm': 'dup i',
-  'z': 'drop i',
-  't': 'swap i',
-  'w': '[dup] dip i',
-  'k': '[drop] dip i',
-  'c': '[swap] dip i',
-  'b': '[curry] dip i',
-  'b\'': 'swap [curry] dip i',
-  'd': '[[curry] dip] dip i ',
-  'l': '[dup curry] dip i',
-  'o': '[dup] dip swap [curry] dip i',
-  'p': '[swap] dip swap i',
-  'q': 'swap [curry] dip i',
-  'q\'': 'curry swap i',
-  'r': 'swap [swap] dip i',
-  's': '[[dup] dip swap [curry] dip] dip i',
-  'v': '[swap] dip swap i',
-  'e': '[[[[wrap] dip wrap cons] dip cons] dip] dip i',
-  'fix': '[dup curry] swap cons dup curry',
-  'y': 'fix i',
-  'u': 'dup curry over [curry] dip i',
-  'println': '[\n] cat print'
-}
-
-_userDictionary_orig = {
-  'this': {
-  'fact': ['[[dup 1 <=] dip swap [2drop 1] [[dup 1 -] dip i *] ifte] y'],
-  'fibo': ['[[dup 2 <] dip swap [drop] [[1 - dup 1 -] dip bi@ +] ifte] y'],
-  'gcd': ['[[dup 0 =] dip swap [2drop] [[swap over %] dip i] ifte] y'],
-  'lcm': ['over over gcd [* abs] dip //'],
-  'trin': ['dup [1 +] dip * 2 /']}
-}
-
-userDictionary.update(copy.deepcopy(_userDictionary_orig))
+# definicia farieb
+BLUE = '\033[94m'
+GREEN = '\033[92m'
+ORANGE = '\033[93m'
+GRAY = "\033[90m"
+RESET = '\033[0m'
+
+
+_HL_DS_EMPTY                     = 'Zásobník dataStack je prázdny!'
+_HL_HS_EMPTY                     = 'Zásobník helpStack je prázdny!'
+_HL_BAD_FORMAT                   = 'Zlý formát prvku v dataStack!'
+_HL_FILE_NOT_FOUND               = 'Súbor nenájdený!'
+_HL_MODULE_NOT_FOUND             = 'Modul nenájdený!'
+_HL_UNBALANCED_BRACKETS_EXCESS   = 'Chyba: Nadbytočná uzatváracia zátvorka'
+_HL_UNBALANCED_BRACKETS_MISSING  = 'Chyba: Neukončený blok (chýba zátvorka)'
+
+def _toDecimal(x, meno):
+   '''konvertuje retazec na Decimal, inak vyhodi vynimku'''
+   try:
+      return decimal.Decimal(x)
+   except decimal.InvalidOperation:
+      raise decimal.InvalidOperation(f'{meno}: {_HL_BAD_FORMAT}')
+
+def _toBool(x, meno):
+   '''konvertuje retazec True/False na bool, inak vyhodi vynimku'''
+   if x == 'True':
+      return True
+   elif x == 'False':
+      return False
+   else:
+      raise ValueError(f'{meno}: {_HL_BAD_FORMAT}')
+
+def vratToken_my(retazec):
+   '''vrati jeden token z programu'''
+   token = ''
+   zatvoriek = 0
+   komentar = False
+
+   retazec = retazec.strip()
+
+   for znak in retazec: #pre kazdy znak v retazci
+      if znak == '[' and not komentar: #je to otvaracia zatvorka mimo komentara?
+         zatvoriek += 1 #poznaci si otvaraciu zatvorku
+         if zatvoriek == 1 and token: #je to otvaracia zatvorka pre nasledujuci token?
+            yield token
+            token = ''
+         token += znak
+
+      elif znak == ']' and not komentar: #je to uzatvaracia zatvorka mimo komentara?
+         zatvoriek -= 1
+         token += znak
+         if zatvoriek == 0: #je to ukoncovacia zatvorka aktualneho tokenu?
+            yield token
+            token = ''
+         elif zatvoriek < 0:
+            raise SyntaxError(f']: {_HL_UNBALANCED_BRACKETS}') #Vynimka poctu zatvoriek
+
+      elif znak.isspace() and zatvoriek == 0 and not komentar: #je to prazdny znak mimo zatvoriek a komentara?
+         if token: #je uz nieco v tokene?
+            yield token
+            token = ''
+
+      elif ((znak == '#' and not komentar) or (znak == '\n' and komentar)) and zatvoriek == 0: # je to znak zacinajuci komentar alebo znak konca riadku v komentari mimo zatvoriek?
+         komentar = not komentar
+
+      else: #je to iny token ako zatvorky, prazdny znak alebo komentar?
+         if not komentar: #je to znak mimo komentara?
+            token += znak
+   else:
+      if token:
+         yield token
 
 def vratToken(retazec):
-  '''vrati jeden token z programu'''
-  token = ''
-  zatvoriek = 0
-  komentar = False
+   '''Vráti zoznam tokenov z programu. Podporuje komentáre a vnorené bloky [].'''
+   retazec = re.sub(r'#.*', '', retazec)
+   #surove_tokeny = re.findall(r'\[|\]|\S+', retazec)
+   surove_tokeny = re.findall(r'\[|\]|[^\s\[\]]+', retazec)
+   
+   vysledok = []
+   stack_uroven = 0
+   aktualny_blok = []
 
-  retazec = retazec.strip()
+   for t in surove_tokeny:
+      if t == '[':
+         if stack_uroven > 0:
+            aktualny_blok.append(t)
+         stack_uroven += 1
+      elif t == ']':
+         stack_uroven -= 1
+         if stack_uroven == 0:
+            vysledok.append(f'[{" ".join(aktualny_blok)}]')
+            aktualny_blok = []
+         elif stack_uroven < 0:
+            raise SyntaxError(f'vratToken: {_HL_UNBALANCED_BRACKETS_EXCESS}')
+         else:
+            aktualny_blok.append(t)
+      else:
+         if stack_uroven == 0:
+            vysledok.append(t)
+         else:
+            aktualny_blok.append(t)
 
-  for znak in retazec: #pre kazdy znak v retazci
-    if znak == '[' and not komentar: #je to otvaracia zatvorka mimo komentara?
-      zatvoriek += 1 #poznaci si otvaraciu zatvorku
-      if zatvoriek == 1 and len(token) > 0: #je to otvaracia zatvorka pre nasledujuci token?
-        yield token
-        token = ''
-      token += znak
+   if stack_uroven > 0:
+      raise SyntaxError(f'vratToken: {_HL_UNBALANCED_BRACKETS_MISSING}')
 
-    elif znak == ']' and not komentar: #je to uzatvaracia zatvorka mimo komentara?
-      zatvoriek -= 1
-      token += znak
-      if zatvoriek == 0: #je to ukoncovacia zatvorka aktualneho tokenu?
-        yield token
-        token = ''
-      elif zatvoriek < 0:
-        raise SyntaxError(']: ' + hlasky[4]) #Vynimka poctu zatvoriek
+   return vysledok
 
-    elif znak.isspace() and zatvoriek == 0 and not komentar: #je to prazdny znak mimo zatvoriek a komentara?
-      if token: #je uz nieco v tokene?
-        yield token
-        token = ''
+class Interpreter:
 
-    elif ((znak == '#' and not komentar) or (znak == '\n' and komentar)) and zatvoriek == 0: # je to znak zacinajuci komentar alebo znak konca riadku v komentari mimo zatvoriek?
-      komentar = not komentar
+   _rawSysDictionary = {
+      'dup2': '[dup] dip', #zduplikuje druhy najvyssi prvok
+      '2dup': '[dup] dip dup [swap] dip', #zduplikuje vrchne dva prvky
+      'swap2': '[swap] dip', #vymeni druhy a treti prvok
+      '2swap': '[swap] dip swap [[swap] dip swap] dip', #vymeni treti a stvrty prvok s prvym a druhym prvkom
+      'drop2': '[drop] dip', #vymaze druhy najvyssi prvok
+      '2drop': 'drop drop', #vymaze dva vrchne prvky
+      'over2': '[over] dip', #skopiruje treti prvok od vrchu pod prvy prvok
+      '2over': '[over] dip swap [over] dip swap', #skopiruje druhy a treti prvok na vrch
+      'burry': 'swap over', #skopiruje vrchny prvok pod druhy prvok
+      'rold': '[swap] dip swap', #orotuje trojicu vrchnych prvkov smerom nadol
+      'rolu': 'swap [swap] dip', #orotuje trojicu vrchnych prvkov smerom nahor
+      'flip': 'swap [swap] dip swap', #zmeni poradie vrchnych troch prvkov
+      'rep': 'dup [i] dip i', #vyberie a a potom vykona dvakrat a
+      'poke': '[[drop] dip] dip swap', #vymaze treti prvok od vrchu a vymeni poradie vrchnych dvoch
+      'dip': 'swap wrap cons i', #odstrani b, vykona a a nasledne b da na vrch
+      '2dip': '[dip] curry dip', #odstrani c, b, vykona a a nasledne c, b vrati na vrch
+      'dip2': 'swap2 dip', #odstrani c, vykona a a nasledne da c na vrch
+      'sip': 'over wrap cons i', #skopiruje b, vykona a a ulozi b na vrch
+      '2sip': '2over cons wrap cons i i', #skopiruje c, b, vykona a a ulozi c, b na vrch ([i] curry 2over cons swap dip uncons)
+      'sip2': 'over2 swap wrap cons i', #skopiruje c, vykona a a ulozi c na vrch ([i] curry 2over cons swap dip uncons drop)
+      'sap': 'swap [i] dip i', #vyberie a, b, vykona a, potom vykona b
+      'swat': 'swap cons', #pripoji druhy prvok od vrchu na koniec sekvencie
+      'unswat': 'reverse uncons reverse', #rozlozi vrchnu sekvenciu na last a rest
+      'curry': '[wrap] dip cons', #spoji prvky a a b tak, ze prvok b vlozi v zatvorkach pred prvok a
+      '2curry': 'curry curry', #spoji prvky a, b, c tak, ze prvky c, b vlozi v zatvorkach pred a
+      'uncurry': 'dup [first i] dip rest', #rozpoji prvky tak, ze prvy prvok sekvencie oddeli od zvysku a odzatvorkuje ho
+      'take': 'curry reverse', #spoji dva prvky tak, ze druhy prvok vlozi v zatvorkach na koniec sekvencie
+      'cake': 'curry dup reverse', #skombinuje curry a take
+      'coup': '[curry] dip dup', #treti prvok vlozi v zatvorkach na zaciatok druhej sekvencie a zduplikuje vrchny prvok
+      'bi': '[sip] dip i', #aplikuje b na c a nasledne a na c
+      'bi*': '[dip] dip i', #aplikuje b na d a nasledne a na c
+      'bi@': 'dup [dip] dip i', #aplikuje a na c a nasledne a na b
+      'tri': '[[sip] dip sip] dip i', #aplikuje c na d, nasledne b na d, a nasledne a na d
+      'tri*': '[[wrap dip [dip] dip] dip dip] dip i', #aplikuje c na f, nasledne b na e, a nasledne a na d
+      'tri@': 'dup dup [[wrap dip [dip] dip] dip dip] dip i', #aplikuje a na d, nasledne a na c a nasledne a na b
+      'both':   'bi@ and',
+      'either': 'bi@ or',
+      'm': 'dup i',
+      'z': 'drop i',
+      't': 'swap i',
+      'w': '[dup] dip i',
+      'k': '[drop] dip i',
+      'c': '[swap] dip i',
+      'b': '[curry] dip i',
+      'b\'': 'swap [curry] dip i',
+      'd': '[[curry] dip] dip i',
+      'l': '[dup curry] dip i',
+      'o': '[dup] dip swap [curry] dip i',
+      'p': '[swap] dip swap i',
+      'q': 'swap [curry] dip i',
+      'q\'': 'curry swap i',
+      'r': 'swap [swap] dip i',
+      's': '[[dup] dip swap [curry] dip] dip i',
+      'v': '[swap] dip swap i',
+      'e': '[[[[wrap] dip wrap cons] dip cons] dip] dip i',
+      'fix': '[dup curry] swap cons dup curry',
+      'y': 'fix i',
+      'u': 'dup curry over [curry] dip i'
+   }
 
-    else: #je to iny token ako zatvorky, prazdny znak alebo komentar?
-      if not komentar: #je to znak mimo komentara?
-        token += znak
-  else:
-    if token:
-      yield token
+   _userDictionary_orig = {
+      'this': {
+         'fact': ['[[dup 1 <=] dip swap [2drop 1] [[dup 1 -] dip i *] ifte] y'],
+         'fibo': ['[[dup 2 <] dip swap [drop] [[1 - dup 1 -] dip bi@ +] ifte] y'],
+         'gcd': ['[[dup 0 =] dip swap [2drop] [[swap over %] dip i] ifte] y'],
+         'lcm': ['over over gcd [* abs] dip //'],
+         'trin': ['dup [1 +] dip * 2 /']}
+   }
 
-def parse(retazec):
-  '''vykona program v retazci'''
-  global modul
-  for token in vratToken(retazec):
-    if token[0] == '[' and token[-1] == ']': #je token v zatvorkach?
-      doDS(token[1:-1])
-    else:
+   def __init__(self):
+      self.debug = False
+      self.step_count = 0
+      self.level = 0
+      self.dataStack = []
+      self.helpStack = []
+      self.userDictionary = copy.deepcopy(self._userDictionary_orig)
+      self.modul = 'this'
+      self._coreDictionary = {
+         'mov': self.mov,
+         'rem': self.rem,
+         'dup': self.dup,
+         'swap': self.swap,
+         'drop': self.drop,
+         'over': self.over,
+         'wrap': self.wrap,
+         'i': self.i,
+         's\'': self.sc,
+         'j': self.j,
+         'j\'': self.jc,
+         'cons': self.cons,
+         'uncons': self.uncons,
+         'first': self.first,
+         'last': self.last,
+         'rest': self.rest,
+         'split': self.split,
+         'grup': self.grup,
+         'flat': self.flat,
+         'cat': self.cat,
+         'len': self.len_,
+         'reverse': self.reverse,
+         '+': self.add,
+         '-': self.sub,
+         '++': self.inc,
+         '--': self.dec,
+         'inc': self.inc,
+         'dec': self.dec,
+         '*': self.mul,
+         '**': self.exp,
+         '/': self.div,
+         '//': self.divint,
+         '%': self.mod,
+         '/%': self.divmod_,
+         'and': self.and_,
+         'or': self.or_,
+         'not': self.not_,
+         'xor': self.xor_,
+         'min': self.min_,
+         'max': self.max_,
+         'abs': self.abs_,
+         'sign': self.sign,
+         'isnum': self.isnum,
+         'isbool': self.isbool,
+         'map': self.map_,
+         'foldl': self.foldl,
+         'foldr': self.foldr,
+         'filter': self.filter_,
+         'import': self.import_,
+         'reload': self.reload_,
+         'del': self.del_,
+         'reset': self.reset,
+         'exist': self.exist,
+         'print': self.print_,
+         'println': self.println,
+         'read': self.read,
+         'emptyd': self.emptyd,
+         'emptyh': self.emptyh,
+         'cleard': self.cleard,
+         'clearh': self.clearh,
+         'height': self.height,
+         'list': self.list_,
+         'infra': self.infra,
+         'show': self.show,
+         '=': self.rovne,
+         '!=': self.nerovne,
+         '<': self.mensie,
+         '>': self.vacsie,
+         '<=': self.mensierovne,
+         '>=': self.vacsierovne,
+         'def': self.define,
+         'if': self.if_,
+         'ift': self.ift,
+         'ifte': self.ifte,
+         'while': self.while_,
+         'times': self.times,
+         'for': self.for_,
+         'fors': self.fors,
+         'trace': self.trace,
+         'notrace': self.notrace,
+      }
+      
+      self._sysDictionary = {kluc: vratToken(hodnota) for kluc, hodnota in self._rawSysDictionary.items()}
+
+   # ================= zasobnikove operacie =================
+
+   def zDS(self):
+      '''vyberie vrchny prvok zo zasobnika dataStack'''
       try:
-        modulOld = modul
-        modul, token = token.split('.')
+         return self.dataStack.pop()
+      except IndexError:
+         raise IndexError(f'DS: {_HL_DS_EMPTY}')
+
+   def doDS(self, x):
+      '''zapise prvok na vrch zasobnika dataStack'''
+      self.dataStack.append(str(x))
+
+   def zHS(self):
+      '''vyberie vrchny prvok zo zasobnika helpStack'''
+      try:
+         return self.helpStack.pop()
+      except IndexError:
+         raise IndexError(f'HS: {_HL_HS_EMPTY}')
+
+   def doHS(self, x):
+      '''zapise prvok na vrch zasobnika helpStack'''
+      self.helpStack.append(str(x))
+
+   # ================= manipulacia so zasobnikom =================
+
+   def mov(self):
+      '''presunie prvok z dataStack do helpStack'''
+      self.doHS(self.zDS())
+
+   def rem(self):
+      '''presunie prvok z helpStack do dataStack'''
+      self.doDS(self.zHS())
+
+   def dup(self):
+      '''zduplikuje vrchny prvok'''
+      a = self.zDS()
+      self.doDS(a)
+      self.doDS(a)
+
+   def swap(self):
+      '''vymeni dva vrchne prvky'''
+      a = self.zDS()
+      b = self.zDS()
+      self.doDS(a)
+      self.doDS(b)
+
+   def drop(self):
+      '''vymaze vrchny prvok'''
+      self.zDS()
+
+   def over(self):
+      '''na vrch skopiruje druhy prvok od vrchu'''
+      a = self.zDS()
+      b = self.zDS()
+      self.doDS(b)
+      self.doDS(a)
+      self.doDS(b)
+
+   def wrap(self):
+      '''vlozi vrchny prvok do zatvoriek'''
+      a = self.zDS()
+      self.doDS(f'[{a}]')
+
+   def i(self):
+      '''vykona vrchny prvok'''
+      self.parse(self.zDS())
+
+   def sc(self):
+      '''vyberie prvky a, b, c, d a vlozi ich v poradi [[d] c], vykona a, vlozi d, vykona b'''
+      a = self.zDS()
+      b = self.zDS()
+      c = self.zDS()
+      d = self.zDS()
+      self.doDS(f'[{d}] {c}')
+      self.parse(a)
+      self.doDS(d)
+      self.parse(b)
+
+   def j(self):
+      '''vyberie prvky a, b, c, d a vlozi ich v poradi [[c] [d] a][b] a vykona prvok a'''
+      a = self.zDS()
+      b = self.zDS()
+      c = self.zDS()
+      d = self.zDS()
+      self.doDS(f'[{c}] [{d}] {a}')
+      self.doDS(b)
+      self.parse(a)
+
+   def jc(self):
+      '''vyberie prvky a, b, c, d, e a vlozi ich v poradi [[d] a [e] b][c] a vykona prvok b'''
+      a = self.zDS()
+      b = self.zDS()
+      c = self.zDS()
+      d = self.zDS()
+      e = self.zDS()
+      self.doDS(f'[{d}] {a} [{e}] {b}')
+      self.doDS(c)
+      self.parse(b)
+
+   def cons(self):
+      '''pripoji druhy prvok pred prvy'''
+      a = self.zDS()
+      b = self.zDS()
+      self.doDS(f'{b} {a}')
+
+   def uncons(self):
+      '''rozdeli prvok na prvu cast a zvysok'''
+      a = self.zDS()
+      self.doDS(a)
+      self.first()
+      self.doDS(a)
+      self.rest()
+
+   def first(self):
+      '''vrati prvu cast listu'''
+      a = self.zDS()
+      for token in vratToken(a):
+         self.doDS(token)
+         break
+
+   def last(self):
+      '''vrati poslednu cast listu'''
+      a = self.zDS()
+      token = None
+      for token in vratToken(a):
+         pass
+      if token is None:
+         raise IndexError(f'last: {_HL_DS_EMPTY}')
+      self.doDS(token)
+
+   def rest(self):
+      '''vrati vsetko okrem prvej casti listu'''
+      a = self.zDS()
+      vysledok = [token for token in vratToken(a)]
+      del vysledok[0]
+      self.doDS(' '.join(vysledok))
+
+   def split(self):
+      '''rozdeli vrchny prvok na samostatne prvky'''
+      for token in vratToken(self.zDS()):
+         self.doDS(token)
+
+   def grup(self):
+      '''spoji vsetky prvky v zasobniku do sekvencie'''
+      a = ' '.join(self.dataStack)
+      self.cleard()
+      self.doDS(a)
+
+   def flat(self):
+      '''odstrani vsetky zatvorky vo vrchnom prvku'''
+      a = self.zDS()
+      self.doDS(a.replace('[', ' ').replace(']', ' ').strip())
+
+   def cat(self):
+      '''pripoji druhy prvok pred prvy bez medzery'''
+      a = self.zDS()
+      b = self.zDS()
+      self.doDS(b + a)
+
+   def len_(self):
+      '''zisti dlzku najvyssieho prvku'''
+      a = self.zDS()
+      self.doDS(len(list(vratToken(a))))
+
+   def reverse(self):
+      '''prevrati postupnost v najvyssom prvku'''
+      a = self.zDS()
+      self.doDS(' '.join(reversed(list(vratToken(a)))))
+
+   # ================= aritmetika =================
+
+   def add(self):
+      '''scita dva vrchne prvky'''
+      a = _toDecimal(self.zDS(), 'add')
+      b = _toDecimal(self.zDS(), 'add')
+      self.doDS(b + a)
+
+   def sub(self):
+      '''odcita vrchny prvok od spodneho'''
+      a = _toDecimal(self.zDS(), 'sub')
+      b = _toDecimal(self.zDS(), 'sub')
+      self.doDS(b - a)
+
+   def inc(self):
+      '''zvysi vrchny prvok o 1'''
+      self.doDS(_toDecimal(self.zDS(), 'inc') + 1)
+
+   def dec(self):
+      '''znizi vrchny prvok o 1'''
+      self.doDS(_toDecimal(self.zDS(), 'dec') - 1)
+
+   def mul(self):
+      '''vynasobi dva vrchne prvky'''
+      a = _toDecimal(self.zDS(), 'mul')
+      b = _toDecimal(self.zDS(), 'mul')
+      self.doDS(b * a)
+
+   def exp(self):
+      '''umocni spodny prvok na vrchny'''
+      a = _toDecimal(self.zDS(), 'exp')
+      b = _toDecimal(self.zDS(), 'exp')
+      self.doDS(b ** a)
+
+   def div(self):
+      '''vydeli spodny prvok vrchnym'''
+      a = _toDecimal(self.zDS(), 'div')
+      b = _toDecimal(self.zDS(), 'div')
+      self.doDS(b / a)
+
+   def divint(self):
+      '''celociselne vydeli spodny prvok vrchnym'''
+      a = _toDecimal(self.zDS(), 'divint')
+      b = _toDecimal(self.zDS(), 'divint')
+      self.doDS(b // a)
+
+   def mod(self):
+      '''vrati zostatok po celociselnom vydeleni spodneho prvku vrchnym'''
+      a = _toDecimal(self.zDS(), 'mod')
+      b = _toDecimal(self.zDS(), 'mod')
+      self.doDS(b % a)
+
+   def divmod_(self):
+      '''vrati vysledok a zostatok po celociselnom vydeleni spodneho prvku vrchnym'''
+      a = _toDecimal(self.zDS(), 'divmod')
+      b = _toDecimal(self.zDS(), 'divmod')
+      self.doDS(b // a)
+      self.doDS(b % a)
+
+   def min_(self):
+      '''minimum dvoch prvkov'''
+      a = _toDecimal(self.zDS(), 'min')
+      b = _toDecimal(self.zDS(), 'min')
+      self.doDS(min(a, b))
+
+   def max_(self):
+      '''maximum dvoch prvkov'''
+      a = _toDecimal(self.zDS(), 'max')
+      b = _toDecimal(self.zDS(), 'max')
+      self.doDS(max(a, b))
+
+   def abs_(self):
+      '''absolutna hodnota prvku'''
+      self.doDS(abs(_toDecimal(self.zDS(), 'abs')))
+
+   def sign(self):
+      '''znamienko prvku'''
+      a = _toDecimal(self.zDS(), 'sign')
+      self.doDS((a >= 0) - (a < 0))
+
+   # ================= typova kontrola =================
+
+   def isnum(self):
+      '''vrati True ak je vrchny prvok cislo'''
+      a = self.zDS()
+      try:
+         decimal.Decimal(a)
+         self.doDS(True)
+      except decimal.InvalidOperation:
+         self.doDS(False)
+
+   def isbool(self):
+      '''vrati True ak je vrchny prvok bool'''
+      a = self.zDS()
+      self.doDS(a in ('True', 'False'))
+
+   # ================= logika =================
+
+   def and_(self):
+      '''logicky sucin'''
+      a = _toBool(self.zDS(), 'and')
+      b = _toBool(self.zDS(), 'and')
+      self.doDS(a and b)
+
+   def or_(self):
+      '''logicky sucet'''
+      a = _toBool(self.zDS(), 'or')
+      b = _toBool(self.zDS(), 'or')
+      self.doDS(a or b)
+
+   def xor_(self):
+      '''logicky exkluzivny sucet'''
+      a = _toBool(self.zDS(), 'xor')
+      b = _toBool(self.zDS(), 'xor')
+      self.doDS(a ^ b)
+
+   def not_(self):
+      '''logicka negacia'''
+      self.doDS(not _toBool(self.zDS(), 'not'))
+
+   # ================= porovnanie =================
+
+   def rovne(self):
+      '''vrati True ak su vrchne dva prvky rovne'''
+      a = _toDecimal(self.zDS(), '=')
+      b = _toDecimal(self.zDS(), '=')
+      self.doDS(a == b)
+
+   def nerovne(self):
+      '''vrati true ak su vrchne dva prvky nerovne'''
+      a = _toDecimal(self.zDS(), '!=')
+      b = _toDecimal(self.zDS(), '!=')
+      self.doDS(a != b)
+
+   def vacsie(self):
+      '''vrati true ak spodny prvok je vacsi ako vrchny'''
+      a = _toDecimal(self.zDS(), '>')
+      b = _toDecimal(self.zDS(), '>')
+      self.doDS(b > a)
+
+   def mensie(self):
+      '''vrati true ak spodny prvok je mensi ako vrchny'''
+      a = _toDecimal(self.zDS(), '<')
+      b = _toDecimal(self.zDS(), '<')
+      self.doDS(b < a)
+
+   def vacsierovne(self):
+      '''vrati true ak spodny prvok je vacsi alebo rovny ako vrchny'''
+      a = _toDecimal(self.zDS(), '>=')
+      b = _toDecimal(self.zDS(), '>=')
+      self.doDS(b >= a)
+
+   def mensierovne(self):
+      '''vrati true ak spodny prvok je mensi alebo rovny ako vrchny'''
+      a = _toDecimal(self.zDS(), '<=')
+      b = _toDecimal(self.zDS(), '<=')
+      self.doDS(b <= a)
+
+   # ================= riadenie toku =================
+
+   def if_(self):
+      '''porovna piaty a stvrty prvok a ak je piaty mensi vykona treti prvok, ak su rovnake vykona druhy prvok a ak je piaty vacsi vykona prvy prvok'''
+      a = self.zDS()
+      b = self.zDS()
+      c = self.zDS()
+      d = _toDecimal(self.zDS(), 'if')
+      e = _toDecimal(self.zDS(), 'if')
+      if e > d:
+         self.parse(a)
+      elif e == d:
+         self.parse(b)
+      elif e < d:
+         self.parse(c)
+
+   def ift(self):
+      '''ak je druhy prvok pravdivy vykona prvy prvok'''
+      a = self.zDS()
+      if self.zDS() == 'True':
+         self.parse(a)
+
+   def ifte(self):
+      '''ak je treti prvok pravdivy vykona druhy prvok inak vykona prvy prvok'''
+      a = self.zDS()
+      b = self.zDS()
+      if self.zDS() == 'True':
+         self.parse(b)
+      else:
+         self.parse(a)
+
+   def while_(self):
+      '''ak je druhy prvok pravdivy vykonava prvy prvok'''
+      a = self.zDS()
+      b = self.zDS()
+      while True:
+         self.parse(b)
+         if self.zDS() == 'True':
+            self.parse(a)
+         else:
+            break
+
+   def times(self):
+      '''vykona prvy prvok dany pocet krat'''
+      try:
+         b = int(self.zDS())
+         a = self.zDS()
       except ValueError:
-        pass
-      if modul in userDictionary and token in userDictionary[modul]: #je token v userDictionary?
-        parse(userDictionary[modul][token][-1])
-      elif token in _sysDictionary: #je token v sysDictionary?
-        parse(_sysDictionary[token])
-      elif token in _coreDictionary: #je token v coreDictionary?
-        _coreDictionary[token]()
-      else: #je to nieco ine
-        doDS(token)
-      modul = modulOld
+         raise ValueError(f'times: {_HL_BAD_FORMAT}')
+      for _ in range(b):
+         self.parse(a)
 
-def run(subor):
-  '''spusti program'''
-  if not subor:
-    print('Nebol zadaný vstupný súbor s programom alebo program.')
-    return
-  source = ''
-  try:
-    s = open(subor, encoding='utf-8') #otvori subor na citanie
-    try:
-      source = s.read() #nacita subor
-    finally:
-      s.close() #zatvori subor
-  except IOError:
-    source = subor
-  if source: #ak bol zadany program
-    try:
-      parse(source)
-    except Exception as e:
-      print(e)
+   def for_(self):
+      '''cyklus for od cisla v tretom prvku po cislo v druhom prvku s vykonanim prveho prvku'''
+      a = self.zDS()
+      try:
+         b = int(self.zDS())
+         c = int(self.zDS())
+      except ValueError:
+         raise ValueError(f'for: {_HL_BAD_FORMAT}')
+      if b > c:
+         for n in range(c, b + 1):
+            self.doDS(n)
+            self.parse(a)
+      elif b < c:
+         for n in range(c, b - 1, -1):
+            self.doDS(n)
+            self.parse(a)
 
-def status():
-  '''vypise dataStack a helpStack po skonceni programu'''
-  print('dataStack:', dataStack)
-  print('helpStack:', helpStack)
+   def fors(self):
+      '''cyklus for od cisla v stvrtom prvku po cislo v tretom prvku s krokom v druhom prvku s vykonanim prveho prvku'''
+      a = self.zDS()
+      try:
+         b = int(self.zDS())
+         c = int(self.zDS())
+         d = int(self.zDS())
+      except ValueError:
+         raise ValueError(f'fors: {_HL_BAD_FORMAT}')
+      if c > d:
+         for n in range(d, c + 1, b):
+            self.doDS(n)
+            self.parse(a)
+      elif c < d:
+         for n in range(d, c - 1, b):
+            self.doDS(n)
+            self.parse(a)
+
+   # ================= vyssia funkcionalita =================
+
+   def list_(self):
+      '''vytvori postupnost cisel od b po a'''
+      try:
+         a = int(self.zDS())
+         b = int(self.zDS())
+      except ValueError:
+         raise ValueError(f'list: {_HL_BAD_FORMAT}')
+      self.doDS(' '.join(str(n) for n in range(b, a + 1)))
+
+   def infra(self):
+      '''vykona prvok a na prvku b, ktory berie ako zasobnik'''
+      a = self.zDS()
+      b = self.zDS()
+      self.grup()
+      c = self.zDS()
+      self.doDS(b)
+      self.split()
+      self.parse(a)
+      self.grup()
+      d = self.zDS()
+      self.doDS(c)
+      self.split()
+      self.doDS(d)
+
+   def map_(self):
+      '''aplikuje funkciu v a na vsetky prvky v b'''
+      a = self.zDS()
+      b = self.zDS()
+      vysledok = []
+      for token in vratToken(b):
+         self.doDS(token)
+         self.parse(a)
+         vysledok.append(self.zDS())
+      self.doDS(' '.join(vysledok))
+
+   def foldl(self):
+      '''aplikuje funkciu v a na prvky v c postupne z lava, zaciatocna hodnota je v b'''
+      a = self.zDS()
+      b = self.zDS()
+      c = self.zDS()
+      self.doDS(b)
+      for token in vratToken(c):
+         self.doDS(token)
+         self.parse(a)
+
+   def foldr(self):
+      '''aplikuje funkciu v a na prvky v c postupne z prava, zaciatocna hodnota je v b'''
+      a = self.zDS()
+      b = self.zDS()
+      self.reverse()
+      c = self.zDS()
+      self.doDS(b)
+      for token in vratToken(c):
+         self.doDS(token)
+         self.parse(a)
+
+   def filter_(self):
+      '''vytvori postupnost z prvkov v b ak splnaju podmienku v a'''
+      a = self.zDS()
+      b = self.zDS()
+      vysledok = []
+      for token in vratToken(b):
+         self.doDS(token)
+         self.parse(a)
+         if self.zDS() == 'True':
+            vysledok.append(token)
+      self.doDS(' '.join(vysledok))
+
+   # ================= moduly a slovniky =================
+
+   def import_(self):
+      '''importuje prikazy z externeho suboru'''
+      a = self.zDS()
+      modulOld = self.modul
+      self.modul = a
+      subor = os.path.join(os.path.abspath(os.path.dirname(__file__)), f'{a}.cmr')
+      try:
+         with open(subor, encoding='utf-8') as s:
+            source = s.read()
+      except IOError:
+         raise IOError(f'import: {_HL_FILE_NOT_FOUND}')
+      if source:
+         self.parse(source)
+      self.modul = modulOld
+
+   def reload_(self):
+      '''vymaze vsetky funkcie importovaneho modulu a importuje ho znovu'''
+      a = self.zDS()
+      try:
+         del self.userDictionary[a]
+         self.doDS(a)
+         self.import_()
+      except KeyError:
+         raise KeyError(f'reload: {_HL_MODULE_NOT_FOUND}')
+
+   def define(self):
+      '''zadefinuje novu funkciu v userDictionary alebo funkciu vymaze'''
+      a = self.zDS()
+      b = self.zDS()
+      if b:
+         if self.modul in self.userDictionary and a in self.userDictionary[self.modul]:
+            self.userDictionary[self.modul][a].append(b)
+         else:
+            if self.modul not in self.userDictionary:
+               self.userDictionary[self.modul] = {}
+            self.userDictionary[self.modul][a] = [b]
+      else:
+         if self.modul in self.userDictionary and a in self.userDictionary[self.modul]:
+            if len(self.userDictionary[self.modul][a]) > 1:
+               del self.userDictionary[self.modul][a][-1]
+            else:
+               del self.userDictionary[self.modul][a]
+
+   def show(self):
+      '''vrati vnutro funkcie v userDictionary'''
+      a = self.zDS()
+      try:
+         module, a = a.split('.')
+      except ValueError:
+         module = 'this'
+      if module in self.userDictionary and a in self.userDictionary[module]:
+         self.doDS(self.userDictionary[module][a][-1])
+      elif a in self._sysDictionary:
+         self.doDS(self._sysDictionary[a])
+
+   def exist(self):
+      '''zisti, ci funkcia s danym menom existuje v nejakom slovniku'''
+      a = self.zDS()
+      self.doDS(a in self.userDictionary or a in self._sysDictionary or a in self._coreDictionary)
+
+   # ================= stav zasobnika =================
+
+   def emptyd(self):
+      '''zisti, ci je dataStack prazdny'''
+      self.doDS(not self.dataStack)
+
+   def emptyh(self):
+      '''zisti, ci je helpStack prazdny'''
+      self.doDS(not self.helpStack)
+
+   def cleard(self):
+      '''vymaze dataStack'''
+      self.dataStack.clear()
+
+   def clearh(self):
+      '''vymaze helpStack'''
+      self.helpStack.clear()
+
+   def del_(self):
+      '''reinicializuje uzivatelsky slovnik'''
+      self.userDictionary.clear()
+      self.userDictionary.update(copy.deepcopy(self._userDictionary_orig))
+
+   def reset(self):
+      '''uvedie program do pociatocneho stavu'''
+      self.cleard()
+      self.clearh()
+      self.del_()
+
+   def height(self):
+      '''zisti hlbku zasobnika dataStack'''
+      self.doDS(len(self.dataStack))
+
+   def trace(self):
+      '''zapne debug výpis zásobníka'''
+      self.debug = True
+
+   def notrace(self):
+      '''vypne debug výpis zásobníka'''
+      self.debug = False
+
+   # ================= vstup/vystup =================
+
+   def print_(self):
+      '''vypise vrchny prvok v zasobniku dataStack na obrazovku bez noveho riadku'''
+      print(self.zDS(), end='')
+
+   def println(self):
+      '''vypise vrchny prvok v zasobniku dataStack na obrazovku s novym riadkom'''
+      print(self.zDS())
+
+   def read(self):
+      '''nacita prvok z klavesnice'''
+      self.doDS(input(self.zDS()))
+
+   # ================= parser =================
+
+   def parse(self, tokens):
+      '''vykona program v retazci'''
+      if isinstance(tokens, str):
+         token_list = vratToken(tokens)
+      else:
+         token_list = tokens
+
+      for token in token_list:
+         self.step_count += 1
+         bodky = '.' * self.level
+         sipky = '>' * self.level
+         ssipky = '<' * self.level
+         zarovnanie = max(0, 15 - self.level)
+         if token.startswith('[') and token.endswith(']'): #je token v zatvorkach?
+            self.doDS(token[1:-1])
+         else:
+            modulOld = self.modul
+            try:
+               modulNew, tokenNew = token.split('.')
+               decimal.Decimal(token) # ak je to cislo, nevykonaj split
+            except decimal.InvalidOperation:
+               self.modul, token = modulNew, tokenNew
+            except ValueError:
+               pass
+
+            if self.modul in self.userDictionary and token in self.userDictionary[self.modul]:
+               if self.debug:
+                  print(f'{GRAY}{self.step_count:5d} | {RESET}{BLUE}{sipky}{token:{zarovnanie}}{RESET}')
+               self.level += 1
+               self.parse(self.userDictionary[self.modul][token][-1])
+               self.level -= 1
+               if self.debug:
+                  print(f'{GRAY}{self.step_count:5d} | {RESET}{BLUE}{ssipky}{token:{zarovnanie}}{RESET}')
+            elif token in self._sysDictionary:
+               if self.debug:
+                  print(f'{GRAY}{self.step_count:5d} | {RESET}{BLUE}{sipky}{token:{zarovnanie}}{RESET}')
+               self.level += 1
+               self.parse(self._sysDictionary[token])
+               self.level -= 1
+               if self.debug:
+                  print(f'{GRAY}{self.step_count:5d} | {RESET}{BLUE}{ssipky}{token:{zarovnanie}}{RESET}')
+            elif token in self._coreDictionary:
+               if self.debug and token == 'i':
+                  print(f'{GRAY}{self.step_count:5d} | {RESET}{BLUE}{sipky}{token:{zarovnanie}}{RESET}')
+               self._coreDictionary[token]()
+            else:
+               self.doDS(token)
+            self.modul = modulOld
+
+         if self.debug:
+            print(f'{GRAY}{self.step_count:5d} | {RESET}{BLUE}{bodky}{token:{zarovnanie}}{RESET} {GREEN}DS: {self.dataStack}{RESET} {ORANGE}HS: {self.helpStack}{RESET}')
+
+   def run(self, subor, debug=False):
+      '''spusti program'''
+      self.debug = debug
+      self.step_count = 0
+      if not subor:
+         print('Nebol zadaný vstupný súbor s programom alebo program.')
+         return
+      try:
+         with open(subor, encoding='utf-8') as s:
+            source = s.read()
+      except IOError:
+         source = subor
+      if source:
+         self.parse(source)
+
+   def status(self):
+      '''vypise dataStack a helpStack po skonceni programu'''
+      print('dataStack:', self.dataStack)
+      print('helpStack:', self.helpStack)
+
 
 def demo():
-  '''demo funkcia programu'''
-  run('Documents/zdrojaky/python/prog.cmr')
-  #status()
+   '''demo funkcia programu'''
+   interp = Interpreter()
+   interp.run('Documents/zdrojaky/python/prog.cmr')
+   interp.status()
 
 if __name__ == '__main__':
-  demo()
+   demo()
