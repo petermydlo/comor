@@ -63,7 +63,7 @@ def vratToken_my(retazec):
             yield token
             token = ''
          elif zatvoriek < 0:
-            raise SyntaxError(f']: {_HL_UNBALANCED_BRACKETS}') #Vynimka poctu zatvoriek
+            raise SyntaxError(f']: {_HL_UNBALANCED_BRACKETS_MISSING}') #Vynimka poctu zatvoriek
 
       elif znak.isspace() and zatvoriek == 0 and not komentar: #je to prazdny znak mimo zatvoriek a komentara?
          if token: #je uz nieco v tokene?
